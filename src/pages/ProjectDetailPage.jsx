@@ -1,34 +1,9 @@
-import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { projectsApi } from '../api/projectsApi';
+import { projects } from '../data/projects';
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
-  const [project, setProject] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError('');
-    setProject(null);
-
-    projectsApi
-      .getById(id, controller.signal)
-      .then((data) => {
-        setProject(data);
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (err.name !== 'AbortError') {
-          setError(err.status === 404 ? `Project with ID ${id} does not exist.` : err.message);
-          setLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [id]);
+  const project = projects.find((p) => String(p.id) === String(id));
 
   const titleLower = (project?.naam || '').toLowerCase();
   const isPortfolioProject = titleLower.includes('portfolio');
@@ -41,20 +16,18 @@ export default function ProjectDetailPage() {
 
   return (
     <div id="top">
-      {loading && <p role="status">Loading project #{id}...</p>}
-
-      {error && (
+      {!project && (
         <article className="project-post">
           <div className="project-header">
             <h1>Project Not Found</h1>
             <p role="alert" style={{ color: '#A32121' }}>
-              {error}
+              Project with ID {id} does not exist.
             </p>
           </div>
         </article>
       )}
 
-      {!loading && !error && project && (
+      {project && (
         <>
           <article className="project-post">
             <header className="project-header">

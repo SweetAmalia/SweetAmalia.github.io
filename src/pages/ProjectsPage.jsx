@@ -1,8 +1,6 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { projectsApi } from '../api/projectsApi';
-import { useAuth } from '../context/AuthContext';
-import ProjectForm from '../components/ProjectForm';
+import { projects } from '../data/projects';
 
 const getProjectImage = (naam = '') => {
   const lower = naam.toLowerCase();
@@ -16,44 +14,14 @@ const getProjectImage = (naam = '') => {
 };
 
 export default function ProjectsPage() {
-  const { canManage, user } = useAuth();
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [actionStatus, setActionStatus] = useState('');
-
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [sortBy, setSortBy] = useState('default');
 
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [editingProject, setEditingProject] = useState(null);
-
-  const loadProjects = async (signal) => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await projectsApi.getAll(signal);
-      setProjects(Array.isArray(data) ? data : []);
-    } catch (err) {
-      if (err.name !== 'AbortError') {
-        setError(err.message);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    loadProjects(controller.signal);
-    return () => controller.abort();
-  }, []);
-
   const categories = useMemo(() => {
     const set = new Set(projects.map((p) => p.categorie).filter(Boolean));
     return ['all', ...Array.from(set)];
-  }, [projects]);
+  }, []);
 
   const filteredProjects = useMemo(() => {
     return projects
@@ -72,54 +40,7 @@ export default function ProjectsPage() {
         if (sortBy === 'year-old') return (a.jaar || 0) - (b.jaar || 0);
         return 0;
       });
-  }, [projects, category, search, sortBy]);
-
-  const handleCreate = async (dto) => {
-    await projectsApi.create(dto);
-    setShowCreateForm(false);
-    setActionStatus('Project successfully created and saved to database.');
-    await loadProjects();
-  };
-
-  const handleUpdate = async (dto) => {
-    await projectsApi.update(editingProject.id, dto);
-    setEditingProject(null);
-    setActionStatus('Project successfully updated.');
-    await loadProjects();
-  };
-
-  const handleDelete = async (project) => {
-    const confirmed = window.confirm(`Are you sure you want to delete "${project.naam}"?`);
-    if (!confirmed) return;
-
-    setActionStatus('');
-    try {
-      await projectsApi.remove(project.id);
-      setActionStatus(`Project "${project.naam}" deleted.`);
-      await loadProjects();
-    } catch (err) {
-      setActionStatus(err.message);
-    }
-  };
-
-  const handleTestForbidden = async () => {
-    setActionStatus('');
-    try {
-      await projectsApi.create({
-        naam: 'Unauthorized Test',
-        omschrijving: 'Testing 403 Forbidden as Gast',
-        categorie: 'Test',
-        jaar: 2026,
-        status: 'Concept',
-        duration: '1 week',
-      });
-    } catch (err) {
-      setActionStatus(err.message);
-    }
-  };
-
-  const isStatusError =
-    actionStatus.startsWith('401') || actionStatus.startsWith('403');
+  }, [category, search, sortBy]);
 
   return (
     <section>
@@ -127,78 +48,6 @@ export default function ProjectsPage() {
         <h1>Projects</h1>
         <p>Explore my technical projects and experiments.</p>
       </div>
-
-      {actionStatus && (
-        <div
-          id="form-status"
-          role={isStatusError ? 'alert' : 'status'}
-          aria-live="polite"
-          style={{
-            marginBottom: '20px',
-            fontWeight: 'bold',
-            color: isStatusError ? '#A32121' : 'inherit',
-          }}
-        >
-          {actionStatus}
-        </div>
-      )}
-
-      {canManage && (
-        <div style={{ marginBottom: '20px' }}>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingProject(null);
-              setShowCreateForm((prev) => !prev);
-            }}
-            style={{ padding: '10px 16px', cursor: 'pointer' }}
-          >
-            {showCreateForm ? 'Close Form' : '+ Add New Project'}
-          </button>
-        </div>
-      )}
-
-      {user && !canManage && (
-        <div
-          role="status"
-          style={{
-            padding: '12px 16px',
-            marginBottom: '20px',
-            border: '1px solid #cbd5e1',
-            backgroundColor: '#f8fafc',
-            borderRadius: '6px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '10px',
-          }}
-        >
-          <span>
-            Logged in as <strong>Gast</strong> (read-only). Only <strong>Editor</strong> or{' '}
-            <strong>Admin</strong> roles can create, edit, or delete projects.
-          </span>
-          <button
-            type="button"
-            onClick={handleTestForbidden}
-            style={{ padding: '6px 12px', cursor: 'pointer' }}
-          >
-            Check Write Access
-          </button>
-        </div>
-      )}
-
-      {canManage && showCreateForm && (
-        <ProjectForm onSubmit={handleCreate} onCancel={() => setShowCreateForm(false)} />
-      )}
-
-      {canManage && editingProject && (
-        <ProjectForm
-          initialData={editingProject}
-          onSubmit={handleUpdate}
-          onCancel={() => setEditingProject(null)}
-        />
-      )}
 
       <div className="project-controls">
         <input
@@ -234,16 +83,9 @@ export default function ProjectsPage() {
         </select>
       </div>
 
-      {loading && <p role="status">Loading projects...</p>}
-      {error && (
-        <p role="alert" style={{ color: '#A32121' }}>
-          {error}
-        </p>
-      )}
+      {filteredProjects.length === 0 && <p>No projects found.</p>}
 
-      {!loading && !error && filteredProjects.length === 0 && <p>No projects found.</p>}
-
-      {!loading && !error && filteredProjects.length > 0 && (
+      {filteredProjects.length > 0 && (
         <div className="projects">
           {filteredProjects.map((project) => {
             const img = getProjectImage(project.naam);
@@ -275,23 +117,6 @@ export default function ProjectsPage() {
                     <Link to={`/projects/${project.id}`} className="explore">
                       View details &rarr;
                     </Link>
-
-                    {canManage && (
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowCreateForm(false);
-                            setEditingProject(project);
-                          }}
-                        >
-                          Edit
-                        </button>
-                        <button type="button" onClick={() => handleDelete(project)}>
-                          Delete
-                        </button>
-                      </div>
-                    )}
                   </div>
                 </div>
               </article>
